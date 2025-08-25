@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نظام إدارة التكتات</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,sans-serif}
+body{background:#f3f4f6;color:#111}
+.container{display:flex;min-height:100vh}
+.sidebar{width:260px;min-width:260px;background:#0f172a;color:#e5e7eb;display:flex;flex-direction:column}
+.sidebar h2{padding:20px;border-bottom:1px solid #334155;font-size:18px}
+.nav-btn{background:transparent;border:0;color:#cbd5e1;padding:14px 18px;text-align:right;cursor:pointer;border-bottom:1px solid #1f2937;display:flex;align-items:center;gap:10px}
+.nav-btn:hover,.nav-btn.active{background:#1f2937;color:#fff}
+.main{flex:1;overflow:auto;padding:24px}
+.hidden{display:none !important}
+section h3{margin-bottom:12px}
+input,select,textarea,button{padding:9px;border-radius:8px;border:1px solid #d1d5db;font-size:14px}
+input[type="date"]{padding-inline:6px}
+button.primary{background:#2563eb;color:#fff;border:0;cursor:pointer}
+button.primary:hover{background:#1d4ed8}
+button.warn{background:#f59e0b;color:#111;border:0}
+button.danger{background:#ef4444;color:#fff;border:0}
+.grid{display:grid;gap:12px}
+.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:#fff;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.08);padding:16px}
+.kpi{display:flex;gap:12px;align-items:center}
+.kpi i{font-size:20px}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;border:1px solid #cbd5e1;background:#f8fafc}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spacer{height:10px}
+.login{max-width:380px;margin:8vh auto}
+.login h2{text-align:center;margin-bottom:14px}
+.login .card{padding:22px}
+.ticket-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.ticket{border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.12);padding:16px;transition:transform .25s,box-shadow .25s}
+.ticket:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.ticket h4{margin-bottom:6px}
+.ticket .meta{font-size:13px;color:#334155;margin-bottom:6px}
+.ticket .money{font-weight:600}
+.ticket .actions{display:flex;gap:8px;margin-top:8px}
+.ticket.open{background:#dbeafe}
+.ticket.follow{background:#fef9c3}
+.ticket.closed{background:#bbf7d0}
+.ticket.noans{background:#fed7aa}
+.ticket.nothome{background:#e5e7eb}
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border:1px solid #e5e7eb;padding:8px;text-align:center}
+.table th{background:#f1f5f9}
+.note{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px dashed #cbd5e1;border-radius:10px;margin-bottom:8px;background:#fff}
+footer.small{margin-top:18px;color:#64748b;font-size:12px}
+@media (max-width:900px){.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar{position:sticky;top:0;height:100vh}}
+</style>
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<div id="loginView" class="login">
+  <div class="card">
+    <h2>تسجيل الدخول</h2>
+    <div class="grid grid-1">
+      <label>اسم المستخدم</label>
+      <input id="lg_user" placeholder="مثال: admin أو user1">
+      <label>كلمة المرور</label>
+      <input id="lg_pass" type="password" placeholder="••••••••">
+      <label>الدور</label>
+      <select id="lg_role">
+        <option value="manager">مدير</option>
+        <option value="technician">فني</option>
+      </select>
+      <button class="primary" onclick="login()">دخول</button>
+      <div id="lg_err" style="color:#ef4444;margin-top:6px"></div>
+      <footer class="small">حساب المدير الافتراضي: <b>admin / admin</b></footer>
+    </div>
+  </div>
+</div>
+
+<!-- التطبيق -->
+<div id="app" class="hidden container">
+
+  <aside class="sidebar">
+    <h2 id="sidebarTitle">لوحة التحكم</h2>
+    <button class="nav-btn active" data-target="dashboardSection"><i class="fas fa-house"></i>الرئيسية</button>
+    <button class="nav-btn" data-target="ticketsSection"><i class="fas fa-ticket"></i>التكتات</button>
+    <button class="nav-btn only-manager" data-target="addTicketSection"><i class="fas fa-plus"></i>إضافة تكت</button>
+    <button class="nav-btn only-manager" data-target="techniciansSection"><i class="fas fa-user-cog"></i>الفنيون</button>
+    <button class="nav-btn" data-target="notesSection"><i class="fas fa-sticky-note"></i>الملاحظات</button>
+    <button class="nav-btn" data-target="reportsSection"><i class="fas fa-chart-line"></i>التقارير</button>
+    <button class="nav-btn only-manager" data-target="settingsSection"><i class="fas fa-cog"></i>الإعدادات</button>
+    <button class="nav-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i>تسجيل الخروج</button>
+  </aside>
+
+  <main class="main">
+    <!-- الرئيسية -->
+    <section id="dashboardSection" class="">
+      <h3>الرئيسية</h3>
+      <div class="grid grid-4" id="kpis"></div>
+      <div class="spacer"></div>
+      <div class="card">
+        <h4>تذكيرات الاشتراكات (خلال 3 أيام)</h4>
+        <div id="alertsWrap" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- التكتات -->
+    <section id="ticketsSection" class="hidden">
+      <h3>التكتات</h3>
+      <div class="filter-bar">
+        <select id="filterTech" onchange="applyFilters()"><option value="">كل الفنيين</option></select>
+        <select id="filterStatus" onchange="applyFilters()">
+          <option value="">كل الحالات</option>
+          <option>مفتوح</option>
+          <option>قيد المتابعة</option>
+          <option>مغلق</option>
+          <option>تم الاتصال ولم يرد</option>
+          <option>تم الاتصال أكثر من مرة ولم يرد</option>
+          <option>المشترك غير متواجد</option>
+        </select>
+        <input id="filterSearch" oninput="applyFilters()" placeholder="بحث بالاسم/الهاتف/المشكلة">
+      </div>
+      <div id="ticketsContainer" class="ticket-list"></div>
+    </section>
+
+    <!-- إضافة/تعديل تكت -->
+    <section id="addTicketSection" class="hidden">
+      <h3 id="ticketFormTitle">إضافة تكت</h3>
+      <div class="card">
+        <div class="grid grid-3">
+          <div><label>اسم المشترك</label><input id="tk_name"></div>
+          <div><label>الهاتف</label><input id="tk_phone"></div>
+          <div><label>الموقع</label><input id="tk_location"></div>
+
+          <div class="grid-span"><label>المشكلة</label><input id="tk_problem"></div>
+          <div>
+            <label>الفني</label>
+            <select id="tk_technician"></select>
+          </div>
+          <div>
+            <label>الحالة</label>
+            <select id="tk_status">
+              <option>مفتوح</option>
+              <option>قيد المتابعة</option>
+              <option>مغلق</option>
+              <option>تم الاتصال ولم يرد</option>
+              <option>تم الاتصال أكثر من مرة ولم يرد</option>
+              <option>المشترك غير متواجد</option>
+            </select>
+          </div>
+          <div><label>المبلغ</label><input id="tk_amount" type="number" min="0" step="1000" value="0"></div>
+          <div>
+            <label>حالة الدفع</label>
+            <select id="tk_payStatus">
+              <option>لم يتم الدفع</option>
+              <option>تم الدفع</option>
+            </select>
+          </div>
+          <div><label>تاريخ الانتهاء</label><input id="tk_endDate" type="date"></div>
+          <div class="grid-span"><label>يوزر الزبون (اختياري)</label><input id="tk_custUser"></div>
+          <div class="grid-span"><label>كلمة السر (آخر خطوة)</label><input id="tk_custPass" type="text"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="btnSaveTicket" onclick="submitTicket()">حفظ</button>
+          <button class="" onclick="resetTicketForm()">تفريغ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- الفنيون -->
+    <section id="techniciansSection" class="hidden">
+      <h3>إدارة الفنيين</h3>
+      <div class="card">
+        <div class="grid grid-3">
+          <div><label>اسم الفني</label><input id="tc_name"></div>
+          <div><label>اسم المستخدم</label><input id="tc_user"></div>
+          <div><label>كلمة المرور</label><input id="tc_pass" type="password"></div>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="addTechnician()">إضافة فني</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="card">
+        <table class="table" id="techTable">
+          <thead><tr><th>#</th><th>الاسم</th><th>اسم المستخدم</th><th>إجراءات</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- الملاحظات -->
+    <section id="notesSection" class="hidden">
+      <h3>الملاحظات</h3>
+      <div class="card">
+        <div class="row">
+          <input id="noteText" class="grow" placeholder="اكتب ملاحظة...">
+          <button class="primary" onclick="addNote()">إضافة</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div id="notesList"></div>
+    </section>
+
+    <!-- التقارير -->
+    <section id="reportsSection" class="hidden">
+      <h3>التقارير المالية</h3>
+      <div id="reportsWrap" class="grid grid-3"></div>
+      <div class="spacer"></div>
+      <div class="card"><b>إجمالي كل المستلمات:</b> <span id="grandTotal">0</span></div>
+    </section>
+
+    <!-- الإعدادات -->
+    <section id="settingsSection" class="hidden">
+      <h3>الإعدادات</h3>
+      <div class="card">
+        <div class="grid grid-2">
+          <div>
+            <label>اسم النظام (يظهر في الشريط الجانبي)</label>
+            <input id="st_appName" placeholder="نظام إدارة التكتات">
+          </div>
+          <div>
+            <label>تغيير كلمة مرور المدير</label>
+            <input id="st_adminPass" type="password" placeholder="كلمة مرور جديدة">
+          </div>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="saveSettings()">حفظ الإعدادات</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* ======================= البيانات والتخزين ======================= */
+const LS = {users:'tm_users', tickets:'tm_tickets', notes:'tm_notes', settings:'tm_settings'};
+let users = [];
+let tickets = [];
+let notes = [];
+let settings = { appName: 'لوحة التكتات' };
+let loggedUser = null;
+let editTicketId = null;
+
+function loadAll(){
+  users = JSON.parse(localStorage.getItem(LS.users) || '[]');
+  tickets = JSON.parse(localStorage.getItem(LS.tickets) || '[]');
+  notes = JSON.parse(localStorage.getItem(LS.notes) || '[]');
+  settings = JSON.parse(localStorage.getItem(LS.settings) || '{"appName":"لوحة التكتات"}');
+
+  // seed admin
+  if(!users.length){
+    users = [{username:'admin', password:'admin', role:'manager', name:'المدير'}];
+    localStorage.setItem(LS.users, JSON.stringify(users));
+  }
+}
+function saveUsers(){ localStorage.setItem(LS.users, JSON.stringify(users)); }
+function saveTickets(){ localStorage.setItem(LS.tickets, JSON.stringify(tickets)); }
+function saveNotes(){ localStorage.setItem(LS.notes, JSON.stringify(notes)); }
+function saveSettingsLS(){ localStorage.setItem(LS.settings, JSON.stringify(settings)); }
+
+/* ======================= دخول/خروج ======================= */
+function login(){
+  const u = document.getElementById('lg_user').value.trim();
+  const p = document.getElementById('lg_pass').value;
+  const r = document.getElementById('lg_role').value;
+  const err = document.getElementById('lg_err');
+  err.textContent = '';
+
+  const user = users.find(x=>x.username===u && x.password===p && x.role===r);
+  if(!user){ err.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.'; return; }
+
+  loggedUser = user;
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  applyRoleVisibility();
+  initUI();
+}
+function logout(){ loggedUser=null; document.getElementById('app').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); }
+
+/* ======================= تهيئة الواجهة ======================= */
+function applyRoleVisibility(){
+  document.querySelectorAll('.only-manager').forEach(btn=>{
+    btn.classList.toggle('hidden', loggedUser.role!=='manager');
+  });
+}
+function bindNav(){
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.target;
+      document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+      document.getElementById(target).classList.remove('hidden');
+      // تحديث القسم عند الفتح
+      if(target==='dashboardSection') renderDashboard();
+      if(target==='ticketsSection') renderTickets();
+      if(target==='techniciansSection') renderTechnicians();
+      if(target==='notesSection') renderNotes();
+      if(target==='reportsSection') renderReports();
+      if(target==='settingsSection') loadSettingsForm();
+      if(target==='addTicketSection'){ fillTechSelect(); setTicketFormMode(null); }
+    });
+  });
+}
+function initUI(){
+  document.getElementById('sidebarTitle').textContent = settings.appName || 'لوحة التكتات';
+  bindNav();
+  // شاشة أولى
+  document.querySelector('.nav-btn[data-target="dashboardSection"]').click();
+}
+
+/* ======================= أدوات عامة ======================= */
+function fmt(num){ return Number(num||0).toLocaleString('ar-IQ'); }
+function statusClass(st){
+  if(st==='مفتوح') return 'open';
+  if(st==='قيد المتابعة') return 'follow';
+  if(st==='مغلق') return 'closed';
+  if(st==='تم الاتصال ولم يرد') return 'noans';
+  if(st==='تم الاتصال أكثر من مرة ولم يرد') return 'noans';
+  if(st==='المشترك غير متواجد') return 'nothome';
+  return '';
+}
+
+/* ======================= الرئيسية (لوحة التحكم) ======================= */
+function renderDashboard(){
+  // KPIs
+  const k = document.getElementById('kpis'); k.innerHTML='';
+  const total = tickets.length;
+  const open = tickets.filter(t=>t.status==='مفتوح').length;
+  const inprog = tickets.filter(t=>t.status==='قيد المتابعة').length;
+  const closed = tickets.filter(t=>t.status==='مغلق').length;
+  const receivedSum = tickets.reduce((s,t)=>s+Number(t.received||0),0);
+
+  const kpis = [
+    {icon:'fa-ticket', label:'كل التكتات', value:total},
+    {icon:'fa-door-open', label:'مفتوحة', value:open},
+    {icon:'fa-person-digging', label:'قيد المتابعة', value:inprog},
+    {icon:'fa-circle-check', label:'مغلقة', value:closed},
+    {icon:'fa-sack-dollar', label:'مبالغ مستلمة', value:fmt(receivedSum)}
+  ];
+  kpis.forEach(x=>{
+    const c = document.createElement('div'); c.className='card kpi';
+    c.innerHTML = `<i class="fa-solid ${x.icon}"></i><div><div class="badge">${x.label}</div><div style="font-size:20px;font-weight:700">${x.value}</div></div>`;
+    k.appendChild(c);
+  });
+
+  // Reminders
+  const wrap = document.getElementById('alertsWrap'); wrap.innerHTML='';
+  const today = new Date(); today.setHours(0,0,0,0);
+  tickets.forEach(t=>{
+    if(!t.endDate) return;
+    const d = new Date(t.endDate);
+    const diff = Math.ceil((d - today)/(1000*60*60*24));
+    if(diff>=0 && diff<=3){
+      const a = document.createElement('div'); a.className='note';
+      a.innerHTML = `<div>⚠️ ينتهي اشتراك <b>${t.name}</b> بعد <b>${diff}</b> يوم ( ${d.toLocaleDateString('ar-IQ')} )</div>`;
+      wrap.appendChild(a);
+    }
+  });
+}
+
+/* ======================= التكتات ======================= */
+function fillTechSelect(){
+  const sel = document.getElementById('tk_technician');
+  sel.innerHTML='';
+  // جميع الفنيين (من جدول المستخدمين role=technician)
+  users.filter(u=>u.role==='technician').forEach(u=>{
+    const o=document.createElement('option'); o.value=u.name; o.textContent=u.name; sel.appendChild(o);
+  });
+  // لو لا يوجد فنيين
+  if(sel.options.length===0){
+    const o=document.createElement('option'); o.value='غير معيّن'; o.textContent='غير معيّن'; sel.appendChild(o);
+  }
+}
+function populateTechsFilter(){
+  const sel = document.getElementById('filterTech');
+  const prev = sel.value || '';
+  sel.innerHTML = `<option value="">كل الفنيين</option>`;
+  const techs = [...new Set(users.filter(u=>u.role==='technician').map(u=>u.name).concat(tickets.map(t=>t.technician)))].filter(Boolean);
+  techs.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o); });
+  if(prev) sel.value=prev;
+}
+function applyFilters(){ renderTickets(); }
+
+function renderTickets(){
+  populateTechsFilter();
+  const cont = document.getElementById('ticketsContainer');
+  cont.innerHTML='';
+
+  const fTech = document.getElementById('filterTech').value;
+  const fStatus = document.getElementById('filterStatus').value;
+  const fSearch = document.getElementById('filterSearch').value.trim();
+
+  const list = tickets.filter(t=>{
+    if(loggedUser.role==='technician' && t.technician!==loggedUser.name) return false;
+    if(fTech && t.technician!==fTech) return false;
+    if(fStatus && t.status!==fStatus) return false;
+    if(fSearch){
+      const hay = (t.name+' '+t.phone+' '+t.problem).toLowerCase();
+      if(!hay.includes(fSearch.toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  if(!list.length){
+    cont.innerHTML = `<div class="card">لا توجد تكتات مطابقة للفلتر.</div>`;
+    return;
+  }
+
+  list.forEach((t,i)=>{
+    const div = document.createElement('div');
+    div.className = `ticket ${statusClass(t.status)}`;
+    div.innerHTML = `
+      <h4>${t.name} <span class="badge">${t.status}</span></h4>
+      <div class="meta">الهاتف: ${t.phone || '-'}</div>
+      <div class="meta">الموقع: ${t.location || '-'}</div>
+      <div class="meta">المشكلة: ${t.problem || '-'}</div>
+      <div class="meta">الفني: ${t.technician || '-'}</div>
+      <div class="meta">ينتهي: ${t.endDate? new Date(t.endDate).toLocaleDateString('ar-IQ'):'-'}</div>
+      <div class="meta money">المبلغ: ${fmt(t.amount||0)} — الدفع: ${t.paymentStatus||'لم يتم الدفع'}</div>
+    `;
+
+    // إدخال الاستلام للفني فقط على تكتاته
+    if(loggedUser.role==='technician' && t.technician===loggedUser.name){
+      const row=document.createElement('div'); row.className='row';
+      const inp=document.createElement('input'); inp.type='number'; inp.min='0'; inp.step='1000'; inp.value=t.received||0;
+      const btn=document.createElement('button'); btn.className='primary'; btn.textContent='تحديث الاستلام';
+      btn.onclick=()=>{
+        t.received = Number(inp.value||0);
+        saveTickets(); renderDashboard(); renderReports();
+      };
+      row.append('استلام:',inp,btn);
+      div.appendChild(row);
+    } else {
+      const p = document.createElement('div');
+      p.className='meta money';
+      p.textContent = 'تم الاستلام: ' + fmt(t.received||0);
+      div.appendChild(p);
+    }
+
+    // إجراءات المدير
+    if(loggedUser.role==='manager'){
+      const actions = document.createElement('div'); actions.className='actions';
+      const e=document.createElement('button'); e.className='warn'; e.textContent='تعديل';
+      e.onclick=()=>startEditTicket(t.id);
+      const d=document.createElement('button'); d.className='danger'; d.textContent='حذف';
+      d.onclick=()=>deleteTicket(t.id);
+      actions.append(e,d);
+      div.appendChild(actions);
+    }
+
+    cont.appendChild(div);
+  });
+}
+
+/* إضافة/تعديل تكت */
+function setTicketFormMode(ticket){
+  editTicketId = ticket? ticket.id : null;
+  document.getElementById('ticketFormTitle').textContent = ticket? 'تعديل تكت' : 'إضافة تكت';
+  document.getElementById('btnSaveTicket').textContent = ticket? 'تحديث' : 'حفظ';
+
+  const fields = ['tk_name','tk_phone','tk_location','tk_problem','tk_technician','tk_status','tk_amount','tk_payStatus','tk_endDate','tk_custUser','tk_custPass'];
+  if(ticket){
+    document.getElementById('tk_name').value = ticket.name||'';
+    document.getElementById('tk_phone').value = ticket.phone||'';
+    document.getElementById('tk_location').value = ticket.location||'';
+    document.getElementById('tk_problem').value = ticket.problem||'';
+    document.getElementById('tk_technician').value = ticket.technician||'';
+    document.getElementById('tk_status').value = ticket.status||'مفتوح';
+    document.getElementById('tk_amount').value = Number(ticket.amount||0);
+    document.getElementById('tk_payStatus').value = ticket.paymentStatus||'لم يتم الدفع';
+    document.getElementById('tk_endDate').value = ticket.endDate||'';
+    document.getElementById('tk_custUser').value = ticket.custUser||'';
+    document.getElementById('tk_custPass').value = ticket.custPass||'';
+  }else{
+    fields.forEach(id=>document.getElementById(id).value = (id==='tk_status'?'مفتوح': (id==='tk_payStatus'?'لم يتم الدفع':'')));
+    document.getElementById('tk_amount').value = 0;
+  }
+}
+function resetTicketForm(){ setTicketFormMode(null); }
+function submitTicket(){
+  if(loggedUser.role!=='manager'){ alert('فقط المدير يمكنه إضافة/تعديل التكتات'); return; }
+  const t = {
+    id: editTicketId ?? Date.now(),
+    name: document.getElementById('tk_name').value.trim(),
+    phone: document.getElementById('tk_phone').value.trim(),
+    location: document.getElementById('tk_location').value.trim(),
+    problem: document.getElementById('tk_problem').value.trim(),
+    technician: document.getElementById('tk_technician').value,
+    status: document.getElementById('tk_status').value,
+    amount: Number(document.getElementById('tk_amount').value||0),
+    paymentStatus: document.getElementById('tk_payStatus').value,
+    endDate: document.getElementById('tk_endDate').value,
+    custUser: document.getElementById('tk_custUser').value.trim(),
+    custPass: document.getElementById('tk_custPass').value.trim(),
+    received: (editTicketId? (tickets.find(x=>x.id===editTicketId)?.received||0) : 0)
+  };
+  if(!t.name){ alert('الاسم مطلوب'); return; }
+
+  if(editTicketId){
+    const idx = tickets.findIndex(x=>x.id===editTicketId);
+    if(idx>-1) tickets[idx]=t;
+  }else{
+    tickets.push(t);
+  }
+  saveTickets();
+  resetTicketForm();
+  // انتقل لقسم التكتات لعرض البطاقة
+  document.querySelector('.nav-btn[data-target="ticketsSection"]').click();
+}
+function startEditTicket(id){
+  fillTechSelect();
+  const t = tickets.find(x=>x.id===id);
+  setTicketFormMode(t);
+  document.querySelector('.nav-btn[data-target="addTicketSection"]').click();
+}
+function deleteTicket(id){
+  if(!confirm('حذف التكت؟')) return;
+  tickets = tickets.filter(t=>t.id!==id);
+  saveTickets(); renderTickets(); renderDashboard(); renderReports();
+}
+
+/* ======================= الفنيون ======================= */
+function addTechnician(){
+  if(loggedUser.role!=='manager'){ alert('فقط المدير يمكنه إدارة الفنيين'); return; }
+  const name=document.getElementById('tc_name').value.trim();
+  const username=document.getElementById('tc_user').value.trim();
+  const password=document.getElementById('tc_pass').value;
+  if(!name||!username||!password){ alert('أكمل الحقول'); return; }
+  if(users.some(u=>u.username===username)){ alert('اسم المستخدم مستخدم سابقًا'); return; }
+  users.push({name,username,password,role:'technician'});
+  saveUsers();
+  document.getElementById('tc_name').value='';
+  document.getElementById('tc_user').value='';
+  document.getElementById('tc_pass').value='';
+  renderTechnicians(); fillTechSelect(); renderTickets();
+}
+function removeTechnician(username){
+  if(!confirm('حذف الفني؟')) return;
+  users = users.filter(u=>!(u.role==='technician' && u.username===username));
+  saveUsers();
+  // لا نحذف تكتاته القديمة، فقط يبقى الاسم
+  renderTechnicians(); fillTechSelect(); renderTickets();
+}
+function renderTechnicians(){
+  const tbody = document.querySelector('#techTable tbody'); tbody.innerHTML='';
+  users.filter(u=>u.role==='technician').forEach((u,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${u.name}</td><td>${u.username}</td>`;
+    const td=document.createElement('td');
+    const b=document.createElement('button'); b.className='danger'; b.textContent='حذف'; b.onclick=()=>removeTechnician(u.username);
+    td.appendChild(b); tr.appendChild(td); tbody.appendChild(tr);
+  });
+}
+
+/* ======================= الملاحظات ======================= */
+function renderNotes(){
+  const list=document.getElementById('notesList'); list.innerHTML='';
+  notes.forEach((n,i)=>{
+    const div=document.createElement('div'); div.className='note';
+    div.innerHTML = `<div>📝 ${n.text}</div>`;
+    const b=document.createElement('button'); b.className='danger'; b.textContent='حذف'; b.onclick=()=>{ notes.splice(i,1); saveNotes(); renderNotes(); };
+    div.appendChild(b); list.appendChild(div);
+  });
+}
+function addNote(){
+  const t=document.getElementById('noteText').value.trim();
+  if(!t) return;
+  notes.push({text:t, ts:Date.now(), by:loggedUser?.name||'مستخدم'});
+  saveNotes(); document.getElementById('noteText').value=''; renderNotes();
+}
+
+/* ======================= التقارير ======================= */
+function renderReports(){
+  const wrap=document.getElementById('reportsWrap'); wrap.innerHTML='';
+  const techs = [...new Set(tickets.map(t=>t.technician))].filter(Boolean);
+  let grand=0;
+  techs.forEach(name=>{
+    const total = tickets.filter(t=>t.technician===name).reduce((s,t)=>s+Number(t.received||0),0);
+    grand+=total;
+    const c=document.createElement('div'); c.className='card';
+    c.innerHTML = `<div class="badge">الفني</div><h4 style="margin-top:6px">${name}</h4><div style="margin-top:8px">إجمالي المستلم: <b>${fmt(total)}</b></div>`;
+    wrap.appendChild(c);
+  });
+  document.getElementById('grandTotal').textContent = fmt(grand);
+}
+
+/* ======================= الإعدادات ======================= */
+function loadSettingsForm(){
+  document.getElementById('st_appName').value = settings.appName || '';
+}
+function saveSettings(){
+  const name=document.getElementById('st_appName').value.trim();
+  const pass=document.getElementById('st_adminPass').value;
+  if(name){ settings.appName=name; document.getElementById('sidebarTitle').textContent=name; }
+  if(pass){
+    const admin = users.find(u=>u.role==='manager' && u.username==='admin');
+    if(admin){ admin.password = pass; saveUsers(); alert('تم تغيير كلمة مرور المدير'); }
+  }
+  saveSettingsLS();
+  document.getElementById('st_adminPass').value='';
+}
+
+/* ======================= تشغيل أولي ======================= */
+loadAll();
+
+// عين بعض البيانات التجريبية أول مرة فقط
+if(!localStorage.getItem('tm_demo_seed')){
+  // فنيّان تجريبيان
+  if(!users.some(u=>u.role==='technician')) {
+    users.push({name:'أحمد', username:'ahmad', password:'123', role:'technician'});
+    users.push({name:'محمد', username:'moh', password:'123', role:'technician'});
+    saveUsers();
+  }
+  // تكتات تجريبية
+  if(tickets.length===0){
+    tickets = [
+      {id:1,name:'علي',phone:'0770...',location:'المنصور',problem:'ضعف إشارة',technician:'أحمد',status:'مفتوح',amount:15000,paymentStatus:'لم يتم الدفع',endDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),received:0},
+      {id:2,name:'حسين',phone:'0780...',location:'زيونة',problem:'انقطاع',technician:'محمد',status:'قيد المتابعة',amount:20000,paymentStatus:'تم الدفع',endDate:new Date(Date.now()+4*86400000).toISOString().slice(0,10),received:20000},
+      {id:3,name:'بتول',phone:'0750...',location:'الحارثية',problem:'تبديل راوتر',technician:'أحمد',status:'مغلق',amount:30000,paymentStatus:'تم الدفع',endDate:'',received:30000}
+    ];
+    saveTickets();
+  }
+  localStorage.setItem('tm_demo_seed','1');
+}
+
+// تفعيل تنقل القوائم حتى قبل الدخول (لضمان عدم أخطاء)
+bindNav();
+</script>
+</body>
+</html>
